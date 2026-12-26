@@ -67,10 +67,20 @@ export default function App() {
         });
 
         if (currentAuth?.token) {
-          const predRes = await apiRequest(`/api/matches/${matchId}/predictions`, {
-            token: currentAuth.token,
-          });
-          setMyPredictions(predRes.predictions || []);
+          try {
+            const predRes = await apiRequest(`/api/matches/${matchId}/predictions`, {
+              token: currentAuth.token,
+            });
+            setMyPredictions(predRes.predictions || []);
+          } catch (predErr) {
+            if (predErr.status === 401) {
+              clearAuth();
+              setAuth({ token: null, user: null });
+              setMyPredictions([]);
+            } else {
+              throw predErr;
+            }
+          }
         } else {
           setMyPredictions([]);
         }

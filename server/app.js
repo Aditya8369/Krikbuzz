@@ -32,7 +32,7 @@ function createApp(overrides = {}) {
   const wsHub = createWsHub({ server, db, pubsub });
   const ai = createAiService(config);
   const simulator = createSimulator({ db, wsHub, ai });
-  const authMiddleware = createAuthMiddleware(config.jwtSecret);
+  const authMiddleware = createAuthMiddleware(config.jwtSecret, db);
 
   app.use('/api/health', createHealthRouter());
   app.use('/api/auth', createAuthRouter(db, config.jwtSecret, authMiddleware));

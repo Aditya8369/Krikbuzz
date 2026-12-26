@@ -42,6 +42,8 @@ export function getOfflineMatchSnapshot(matchId) {
   }
 }
 
+const TRANSIENT_STATUSES = new Set([500, 502, 503, 504]);
+
 export async function apiRequest(path, { method = 'GET', body, token } = {}) {
   const headers = {};
   if (body !== undefined) {
@@ -52,18 +54,39 @@ export async function apiRequest(path, { method = 'GET', body, token } = {}) {
     headers.Authorization = `Bearer ${authToken}`;
   }
 
-  const res = await fetch(path, {
-    method,
-    headers,
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-  });
+  const maxAttempts = method === 'GET' ? 3 : 1;
+  let lastError;
 
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    const err = new Error(data.error || `Request failed (${res.status})`);
-    err.status = res.status;
-    err.data = data;
-    throw err;
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    try {
+      const res = await fetch(path, {
+        method,
+        headers,
+        body: body !== undefined ? JSON.stringify(body) : undefined,
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        return data;
+      }
+
+      if (TRANSIENT_STATUSES.has(res.status) && attempt < maxAttempts - 1) {
+        await new Promise((r) => setTimeout(r, 500 * (attempt + 1)));
+        continue;
+      }
+
+      const err = new Error(data.error || `Request failed (${res.status})`);
+      err.status = res.status;
+      err.data = data;
+      throw err;
+    } catch (err) {
+      lastError = err;
+      if (err.status !== undefined || attempt >= maxAttempts - 1) {
+        throw err;
+      }
+      await new Promise((r) => setTimeout(r, 500 * (attempt + 1)));
+    }
   }
-  return data;
+
+  throw lastError;
 }

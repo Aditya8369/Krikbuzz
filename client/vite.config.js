@@ -9,10 +9,27 @@ export default defineConfig({
       '/api': {
         target: 'http://localhost:4000',
         changeOrigin: true,
+        configure: (proxy) => {
+          proxy.on('error', (_err, _req, res) => {
+            if (res && !res.headersSent && typeof res.writeHead === 'function') {
+              res.writeHead(503, { 'Content-Type': 'application/json' });
+              res.end(
+                JSON.stringify({
+                  error: 'Backend server is starting or unavailable. Please try again in a moment.',
+                })
+              );
+            }
+          });
+        },
       },
       '/ws': {
         target: 'ws://localhost:4000',
         ws: true,
+        configure: (proxy) => {
+          proxy.on('error', () => {
+            // Suppress transient WS proxy errors while backend restarts
+          });
+        },
       },
     },
   },
